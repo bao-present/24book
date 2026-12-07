@@ -1,0 +1,1065 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>孝子守則</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+body {
+    margin: 0;
+    padding: 18px 0;
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+    background: #e5e5e7;
+    color: #222;
+    font-family: -apple-system, BlinkMacSystemFont,
+        "Segoe UI", Roboto, sans-serif;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* 標題 */
+
+#brand {
+    text-align: center;
+    z-index: 100;
+}
+
+#brand h1 {
+    font-size: 18px;
+    font-weight: 500;
+    margin: 0 0 4px;
+    letter-spacing: 3px;
+}
+
+#brand p {
+    font-size: 12px;
+    color: #666;
+    margin: 0;
+}
+
+/* 舞台 */
+
+#stage {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    perspective: 2200px;
+    overflow: hidden;
+    touch-action: pan-y;
+}
+
+/* 書本 */
+
+#book {
+    position: relative;
+    width: 380px;
+    height: 537px;
+    flex-shrink: 0;
+
+    transform-origin: center center;
+    transform-style: preserve-3d;
+
+    filter: drop-shadow(0 16px 28px rgba(0,0,0,0.22));
+
+    transition: width 0.4s ease;
+}
+
+#book.is-open {
+    width: 760px;
+}
+
+/* 頁面插槽 */
+
+.slot {
+    position: absolute;
+    top: 0;
+    width: 380px;
+    height: 537px;
+    overflow: hidden;
+    background: transparent;
+    cursor: pointer;
+}
+
+#slot-left {
+    left: 0;
+    z-index: 10;
+}
+
+#slot-right {
+    right: 0;
+    display: none;
+    z-index: 10;
+}
+
+#book.is-open #slot-right {
+    display: block;
+}
+
+/* 單頁模式 */
+
+#book.is-single #slot-left,
+#book.is-back #slot-left {
+    display: none;
+}
+
+#book.is-single #slot-right,
+#book.is-back #slot-right {
+    display: block;
+    left: 0;
+    right: auto;
+}
+
+/* 封面透頁層 */
+
+#cover-underlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+#cover-underlay img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+#cover-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+}
+
+/* 頁面陰影 */
+
+#slot-left::after,
+#slot-right::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 24px;
+    z-index: 5;
+    pointer-events: none;
+}
+
+#slot-left::after {
+    right: 0;
+    background: linear-gradient(
+        to left,
+        rgba(0,0,0,0.09),
+        transparent
+    );
+}
+
+#slot-right::after {
+    left: 0;
+    background: linear-gradient(
+        to right,
+        rgba(0,0,0,0.09),
+        transparent
+    );
+}
+
+/* 書背縫線 */
+
+.spine-stitches {
+    position: absolute;
+    top: 5%;
+    bottom: 5%;
+    left: 50%;
+    width: 8px;
+    transform: translateX(-50%);
+    z-index: 50;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+
+    background-image: repeating-linear-gradient(
+        to bottom,
+        transparent 0%,
+        transparent 10%,
+        rgba(120,120,120,0.75) 10%,
+        rgba(120,120,120,0.75) 14%,
+        rgba(0,0,0,0.25) 14%,
+        rgba(0,0,0,0.25) 14.5%,
+        transparent 14.5%,
+        transparent 22%
+    );
+}
+
+#book.is-open .spine-stitches {
+    opacity: 1;
+}
+
+/* 圖片 */
+
+.page-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    pointer-events: none;
+    position: relative;
+    z-index: 1;
+}
+
+/* 第5、6頁：描圖紙效果 */
+
+.page-img.tracing-paper {
+    opacity: 0.48;
+}
+
+/* 圖片錯誤 */
+
+.error-msg {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    color: #777;
+    font-size: 13px;
+}
+
+/* =================================
+   翻頁動畫
+================================= */
+
+.flip-leaf {
+    position: absolute;
+    top: 0;
+    width: 380px;
+    height: 537px;
+
+    transform-style: preserve-3d;
+    transition: transform 0.55s cubic-bezier(0.35,0.1,0.2,1);
+
+    z-index: 40;
+    pointer-events: none;
+}
+
+.flip-leaf.to-right {
+    left: 0;
+    transform-origin: right center;
+}
+
+.flip-leaf.to-left {
+    right: 0;
+    transform-origin: left center;
+}
+
+/* 翻頁面 */
+
+.flip-face {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    backface-visibility: hidden;
+    background: #e5e5e7;
+}
+
+.flip-face.back {
+    transform: rotateY(180deg);
+}
+
+/* 95g紙張：輕薄柔軟 */
+
+.flip-face.soft-paper {
+    box-shadow:
+        inset 0 0 2px rgba(0,0,0,0.08);
+}
+
+/* 紙張柔和的光影 */
+
+.flip-face.soft-paper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+
+    background: linear-gradient(
+        90deg,
+        rgba(0,0,0,0.10),
+        transparent 15%,
+        transparent 75%,
+        rgba(255,255,255,0.12)
+    );
+}
+
+/* 厚紙板：封面、page2、封底 */
+
+.flip-face.hard-paper {
+    background: #dedede;
+    box-shadow:
+        inset 0 0 3px rgba(0,0,0,0.15);
+}
+
+/* 厚紙板邊緣 */
+
+.flip-face.hard-paper::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+
+    box-shadow:
+        inset 0 0 5px rgba(0,0,0,0.13);
+}
+
+/* 柔軟紙張的翻頁陰影 */
+
+.flip-leaf::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    backface-visibility: hidden;
+    z-index: 5;
+    opacity: 0.18;
+    background: linear-gradient(
+        90deg,
+        transparent 65%,
+        rgba(0,0,0,0.2)
+    );
+}
+
+/* =================================
+   控制列
+================================= */
+
+#bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    font-size: 13px;
+    color: #555;
+    z-index: 100;
+}
+
+.nav-btn {
+    background: transparent;
+    border: 1px solid rgba(0,0,0,0.25);
+    color: #333;
+    padding: 7px 15px;
+    border-radius: 4px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.nav-btn:hover:not(:disabled) {
+    background: rgba(0,0,0,0.06);
+    border-color: rgba(0,0,0,0.5);
+}
+
+.nav-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
+#page-status {
+    min-width: 100px;
+    text-align: center;
+    font-weight: 500;
+    letter-spacing: 1px;
+}
+
+/* 手機 */
+
+@media (max-width: 550px) {
+    #bar {
+        gap: 10px;
+    }
+
+    .nav-btn {
+        padding: 7px 10px;
+        font-size: 12px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div id="brand">
+    <h1>孝子守則，輪到誰孝。</h1>
+    <p>左右滑動或點擊下方按鈕換頁</p>
+</div>
+
+<div id="stage">
+
+    <div id="book">
+
+        <div class="spine-stitches"></div>
+
+        <div id="slot-left" class="slot"></div>
+
+        <div id="slot-right" class="slot"></div>
+
+    </div>
+
+</div>
+
+<div id="bar">
+
+    <button id="btn-prev" class="nav-btn">
+        ← 上一頁
+    </button>
+
+    <div id="page-status">封面 / 85</div>
+
+    <button id="btn-next" class="nav-btn">
+        下一頁 →
+    </button>
+
+</div>
+
+
+<script>
+
+/* =================================
+   基本設定
+================================= */
+
+const TOTAL_PAGES = 85;
+
+const PAGE_WIDTH = 380;
+const PAGE_HEIGHT = 537;
+
+const ANIMATION_TIME = 550;
+
+/*
+0       封面 page1
+1~41    雙頁 page2~83
+42      page84
+43      封底 page85
+
+封底下一頁回到封面
+*/
+
+let currentSpread = 0;
+let isAnimating = false;
+
+const bookEl = document.getElementById("book");
+
+const slotLeft = document.getElementById("slot-left");
+const slotRight = document.getElementById("slot-right");
+
+const pageStatus = document.getElementById("page-status");
+
+const btnNext = document.getElementById("btn-next");
+const btnPrev = document.getElementById("btn-prev");
+
+
+/* =================================
+   建立圖片
+================================= */
+
+function createPngImg(pageNum) {
+
+    const img = document.createElement("img");
+
+    img.className = "page-img";
+    img.alt = `第 ${pageNum} 頁`;
+    img.draggable = false;
+
+    // 第5、6頁描圖紙
+    if (pageNum === 5 || pageNum === 6) {
+        img.classList.add("tracing-paper");
+    }
+
+    img.src = `images/page${pageNum}.png`;
+
+    img.onerror = function() {
+
+        if (!img.parentElement) return;
+
+        img.style.display = "none";
+
+        if (
+            img.parentElement.querySelector(".error-msg")
+        ) return;
+
+        const msg = document.createElement("div");
+
+        msg.className = "error-msg";
+        msg.textContent =
+            `找不到 images/page${pageNum}.png`;
+
+        img.parentElement.appendChild(msg);
+    };
+
+    return img;
+}
+
+
+/* =================================
+   顯示普通頁面
+================================= */
+
+function renderPageInto(container, pageNum) {
+
+    container.innerHTML = "";
+
+    if (pageNum >= 1 && pageNum <= TOTAL_PAGES) {
+        container.appendChild(createPngImg(pageNum));
+    }
+}
+
+
+/* =================================
+   封面透頁
+================================= */
+
+function renderCover() {
+
+    slotLeft.innerHTML = "";
+
+    const underlay = document.createElement("div");
+    underlay.id = "cover-underlay";
+
+    // 封面下方放置第3頁
+    const underlayImg = createPngImg(3);
+
+    underlay.appendChild(underlayImg);
+
+    const overlay = document.createElement("div");
+    overlay.id = "cover-overlay";
+
+    // 封面放在最上層
+    overlay.appendChild(createPngImg(1));
+
+    slotLeft.appendChild(underlay);
+    slotLeft.appendChild(overlay);
+}
+
+
+/* =================================
+   更新畫面
+================================= */
+
+function updateBookView() {
+
+    bookEl.classList.remove(
+        "is-open",
+        "is-single",
+        "is-back"
+    );
+
+    if (currentSpread === 0) {
+
+        // 封面
+        renderCover();
+
+        slotRight.innerHTML = "";
+
+        pageStatus.textContent = "封面 / 85";
+
+    } else if (
+        currentSpread >= 1 &&
+        currentSpread <= 41
+    ) {
+
+        // 雙頁
+
+        bookEl.classList.add("is-open");
+
+        const leftPage = currentSpread * 2;
+        const rightPage = currentSpread * 2 + 1;
+
+        renderPageInto(slotLeft, leftPage);
+        renderPageInto(slotRight, rightPage);
+
+        pageStatus.textContent =
+            `${leftPage}-${rightPage} / 85`;
+
+    } else if (currentSpread === 42) {
+
+        // 第84頁
+
+        bookEl.classList.add("is-single");
+
+        renderPageInto(slotRight, 84);
+        slotLeft.innerHTML = "";
+
+        pageStatus.textContent = "84 / 85";
+
+    } else if (currentSpread === 43) {
+
+        // 封底
+
+        bookEl.classList.add("is-back");
+
+        renderPageInto(slotRight, 85);
+        slotLeft.innerHTML = "";
+
+        pageStatus.textContent = "封底 / 85";
+    }
+
+    updateButtons();
+    resizeBook();
+}
+
+
+/* =================================
+   按鈕狀態
+================================= */
+
+function updateButtons() {
+
+    // 循環翻頁，所以兩邊永遠可用
+    btnPrev.disabled = false;
+    btnNext.disabled = false;
+}
+
+
+/* =================================
+   紙張材質判斷
+================================= */
+
+function getPaperClass(pageNum) {
+
+    // 1、2、85為較硬的紙板
+    if ([1, 2, 85].includes(pageNum)) {
+        return "hard-paper";
+    }
+
+    // 其他頁面模擬95g紙張
+    return "soft-paper";
+}
+
+
+/* =================================
+   建立翻頁葉片
+================================= */
+
+function createFlipLeaf(
+    frontPage,
+    backPage,
+    direction,
+    rotation
+) {
+
+    const leaf = document.createElement("div");
+
+    leaf.className = `flip-leaf ${direction}`;
+
+    const front = document.createElement("div");
+    const back = document.createElement("div");
+
+    front.className =
+        `flip-face ${getPaperClass(frontPage)}`;
+
+    back.className =
+        `flip-face back ${getPaperClass(backPage)}`;
+
+    renderPageInto(front, frontPage);
+    renderPageInto(back, backPage);
+
+    leaf.appendChild(front);
+    leaf.appendChild(back);
+
+    bookEl.appendChild(leaf);
+
+    // 確保動畫從正確角度開始
+    leaf.offsetWidth;
+
+    requestAnimationFrame(() => {
+        leaf.style.transform =
+            `rotateY(${rotation}deg)`;
+    });
+
+    return leaf;
+}
+
+
+/* =================================
+   動畫完成
+================================= */
+
+function finishFlip(leaf) {
+
+    setTimeout(() => {
+
+        leaf.remove();
+
+        updateBookView();
+
+        isAnimating = false;
+
+    }, ANIMATION_TIME);
+}
+
+
+/* =================================
+   下一頁
+================================= */
+
+function goNext() {
+
+    if (isAnimating) return;
+
+    isAnimating = true;
+
+    const old = currentSpread;
+
+    let leaf;
+
+    if (old === 0) {
+
+        // 封面 → 第一個跨頁
+
+        leaf = createFlipLeaf(
+            1,
+            2,
+            "to-right",
+            180
+        );
+
+        currentSpread = 1;
+
+    } else if (old >= 1 && old < 41) {
+
+        // 一般跨頁
+
+        const front = old * 2 + 1;
+        const back = front + 1;
+
+        leaf = createFlipLeaf(
+            front,
+            back,
+            "to-left",
+            -180
+        );
+
+        currentSpread++;
+
+    } else if (old === 41) {
+
+        // page82-83 → page84
+
+        leaf = createFlipLeaf(
+            83,
+            84,
+            "to-left",
+            -180
+        );
+
+        currentSpread = 42;
+
+    } else if (old === 42) {
+
+        // page84 → 封底
+
+        leaf = createFlipLeaf(
+            84,
+            85,
+            "to-right",
+            180
+        );
+
+        currentSpread = 43;
+
+    } else if (old === 43) {
+
+        // 封底 → 封面（循環）
+
+        leaf = createFlipLeaf(
+            85,
+            1,
+            "to-left",
+            -180
+        );
+
+        currentSpread = 0;
+
+    }
+
+    finishFlip(leaf);
+}
+
+
+/* =================================
+   上一頁
+================================= */
+
+function goPrev() {
+
+    if (isAnimating) return;
+
+    isAnimating = true;
+
+    const old = currentSpread;
+
+    let leaf;
+
+    if (old === 0) {
+
+        // 封面 → 封底（反向循環）
+
+        leaf = createFlipLeaf(
+            1,
+            85,
+            "to-right",
+            180
+        );
+
+        currentSpread = 43;
+
+    } else if (old === 43) {
+
+        // 封底 → page84
+
+        leaf = createFlipLeaf(
+            85,
+            84,
+            "to-left",
+            -180
+        );
+
+        currentSpread = 42;
+
+    } else if (old === 42) {
+
+        // page84 → page82-83
+
+        leaf = createFlipLeaf(
+            84,
+            83,
+            "to-right",
+            180
+        );
+
+        currentSpread = 41;
+
+    } else if (old === 1) {
+
+        // 第一個跨頁 → 封面
+
+        leaf = createFlipLeaf(
+            2,
+            1,
+            "to-left",
+            -180
+        );
+
+        currentSpread = 0;
+
+    } else {
+
+        // 一般跨頁 → 前一個跨頁
+
+        const front = old * 2;
+        const back = front - 1;
+
+        leaf = createFlipLeaf(
+            front,
+            back,
+            "to-right",
+            180
+        );
+
+        currentSpread--;
+    }
+
+    finishFlip(leaf);
+}
+
+
+/* =================================
+   滑鼠點擊翻頁
+================================= */
+
+let lastSwipeTime = 0;
+
+slotLeft.addEventListener("click", () => {
+
+    if (Date.now() - lastSwipeTime < 400) return;
+
+    goNext();
+});
+
+slotRight.addEventListener("click", () => {
+
+    if (Date.now() - lastSwipeTime < 400) return;
+
+    goPrev();
+});
+
+btnNext.addEventListener("click", goNext);
+btnPrev.addEventListener("click", goPrev);
+
+
+/* =================================
+   鍵盤控制
+================================= */
+
+document.addEventListener("keydown", (e) => {
+
+    if (
+        e.target.tagName === "INPUT" ||
+        e.target.tagName === "TEXTAREA"
+    ) return;
+
+    if (e.key === "ArrowRight") {
+        e.preventDefault();
+        goNext();
+    }
+
+    if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        goPrev();
+    }
+});
+
+
+/* =================================
+   滑動翻頁（滑鼠＋觸控）
+================================= */
+
+let pointerStartX = 0;
+let pointerStartY = 0;
+let pointerActive = false;
+let pointerMoved = false;
+
+const SWIPE_THRESHOLD = 45;
+
+bookEl.addEventListener("pointerdown", (e) => {
+
+    if (isAnimating) return;
+
+    pointerStartX = e.clientX;
+    pointerStartY = e.clientY;
+
+    pointerActive = true;
+    pointerMoved = false;
+
+    if (e.pointerType === "mouse") {
+        bookEl.setPointerCapture(e.pointerId);
+    }
+
+});
+
+
+bookEl.addEventListener("pointermove", (e) => {
+
+    if (!pointerActive) return;
+
+    const dx = e.clientX - pointerStartX;
+    const dy = e.clientY - pointerStartY;
+
+    if (Math.abs(dx) > 12 &&
+        Math.abs(dx) > Math.abs(dy)) {
+
+        pointerMoved = true;
+    }
+
+});
+
+
+bookEl.addEventListener("pointerup", (e) => {
+
+    if (!pointerActive) return;
+
+    pointerActive = false;
+
+    const dx = e.clientX - pointerStartX;
+    const dy = e.clientY - pointerStartY;
+
+    // 必須是水平滑動
+    if (
+        Math.abs(dx) < SWIPE_THRESHOLD ||
+        Math.abs(dx) < Math.abs(dy)
+    ) return;
+
+    lastSwipeTime = Date.now();
+
+    // 往左滑 = 下一頁
+    if (dx < 0) {
+        goNext();
+    }
+
+    // 往右滑 = 上一頁
+    else {
+        goPrev();
+    }
+
+});
+
+
+bookEl.addEventListener("pointercancel", () => {
+
+    pointerActive = false;
+    pointerMoved = false;
+
+});
+
+
+/* =================================
+   自動縮放
+================================= */
+
+function resizeBook() {
+
+    const stage = document.getElementById("stage");
+
+    const isOpen =
+        currentSpread >= 1 &&
+        currentSpread <= 41;
+
+    const bookWidth = isOpen
+        ? PAGE_WIDTH * 2
+        : PAGE_WIDTH;
+
+    const availableWidth = stage.clientWidth - 24;
+    const availableHeight = stage.clientHeight - 16;
+
+    const scale = Math.min(
+        1,
+        availableWidth / bookWidth,
+        availableHeight / PAGE_HEIGHT
+    );
+
+    bookEl.style.transform = `scale(${scale})`;
+}
+
+
+/* =================================
+   視窗尺寸變化
+================================= */
+
+window.addEventListener("resize", resizeBook);
+
+
+/* =================================
+   初始化
+================================= */
+
+updateBookView();
+
+resizeBook();
+
+</script>
+
+</body>
+</html>
